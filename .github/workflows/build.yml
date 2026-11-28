@@ -1,0 +1,114 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install authentication VM compiler
+        run: brew install llvm@20 ninja
+
+      - name: Configure remote catalog
+        env:
+          CATALOG_BASE_URL: https://keyauthv2.org/3106
+          MASTER_SECRET: ${{ secrets.MASTER_SECRET }}
+        run: |
+          set -eu
+          test -n "$MASTER_SECRET" || { echo "Missing repository secret MASTER_SECRET" >&2; exit 1; }
+          python3 Scripts/protect_config.py --url "$CATALOG_BASE_URL" --secret-env MASTER_SECRET
+          python3 - <<'PY'
+          import base64
+          import os
+          import plistlib
+          from pathlib import Path
+          key = 0x5B
+          def unmask(value):
+              data = base64.b64decode(value)
+              return bytes(byte ^ key ^ ((index * 31) & 0xFF) for index, byte in enumerate(data)).decode()
+          plist = plistlib.loads(Path("Resources/Catalog.plist").read_bytes())
+          assert unmask(plist["baseURLMasked"]) == os.environ["CATALOG_BASE_URL"].rstrip("/")
+          assert unmask(plist["masterSecretMasked"]) == os.environ["MASTER_SECRET"]
+          print("Catalog URL and secret match; both remain masked in the plist.")
+          PY
+
+      - name: Verify signed license rejection cases
+        run: |
+          node Tests/create-grant-fixtures.cjs
+          xcrun clang -fobjc-arc -fmodules -ISources/Auth -framework Foundation -framework Security .validation/KASecurity-test.m Tests/grant_tests.m -o .validation/grant_tests
+          .validation/grant_tests
+
+      - name: Build unsigned IPA
+        run: |
+          chmod +x Scripts/build_ipa.sh
+          ./Scripts/build_ipa.sh
+
+      - name: Verify bundle layout and unsigned state
+        run: |
+          set -e
+          APP="build/Payload/External iOS.app"
+          test -x "$APP/External"
+          test -f "$APP/Frameworks/ffpatch.dylib"
+          test -f "$APP/Info.plist"
+          test -f "$APP/Catalog.plist"
+          ! find "$APP" -type f -name '*.a' -print -quit | grep -q .
+          test ! -d "$APP/_CodeSignature"
+          test ! -f "$APP/embedded.mobileprovision"
+          if ! nm -m "$APP/Frameworks/ffpatch.dylib" | awk '$NF == "_FFAppMain" && $(NF-1) == "external" && $(NF-2) != "private" { found=1 } END { exit !found }'; then
+            echo "FFAppMain não está exportado para o launcher (dlsym)." >&2
+            exit 1
+          fi
+          echo "FFAppMain exportado para dlsym: OK"
+          if nm "$APP/Frameworks/ffpatch.dylib" | grep -q '_apiclient_'; then
+            echo "Old authentication symbols unexpectedly linked" >&2
+            exit 1
+          fi
+          strings "$APP/Frameworks/ffpatch.dylib" | grep -q 'KAExternalClient'
+          strings "$APP/Frameworks/ffpatch.dylib" | grep -q 'external1'
+          echo "EXTERNAL v2 login linked; old authentication removed."
+          echo "IPA is unsigned and contains its masked catalog configuration."
+          echo "--- linked images ---"
+          otool -L "$APP/Frameworks/ffpatch.dylib"
+          echo "--- architectures ---"
+          lipo -info "$APP/External" "$APP/Frameworks/ffpatch.dylib"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: External-iOS-unsigned-ipa
+          path: |
+            build/*.ipa
+            build/obj/auth-vm-validation.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  login-preview:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render login on iPhone SE
+        run: bash Scripts/preview_login.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: login-preview
+          path: .validation/login-iphone-se.png
+          if-no-files-found: error

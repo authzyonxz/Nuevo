@@ -1,44 +1,27 @@
+# build output
+build/
+.theos/
+obj/
+*.ipa
+*.dylib
+*.deb
+
+# python
+__pycache__/
+*.pyc
+
+# raw download cache used once to build the icons
+raw/
+ff_normal_source.jpg
+
 # macOS
 .DS_Store
 
-# Xcode user state
-xcuserdata/
-*.xcuserstate
-*.xccheckout
-*.xcscmblueprint
+# windows
+Thumbs.db
 
-# Build products
-build/
-DerivedData/
-*.ipa
-*.xcarchive
-*.dSYM
-*.dSYM.zip
-*.app
+# Official release archive is fetched and hash-verified before building.
+Sources/Vendor/LogosAPI/libAPIClient.a
 
-# Swift Package Manager
-.build/
-.swiftpm/
-
-# Signing material and local configuration
-*.cer
-*.p12
-*.pem
-*.key
-*.mobileprovision
-.env
-.env.*
-!.env.example
-
-# Local QA artifacts and internal working notes
-/*.png
-/tasks/
-/Tests/
-/.github/
-/CONTRIBUTING.md
-/SECURITY.md
-
-# Temporary files
-*.tmp
-*.swp
-*~
+.auth-vm-toolchain/
+.auth-vm-objects/

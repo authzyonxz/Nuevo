@@ -1,0 +1,14 @@
+Integração Logos API v6.2.0 — 1.1.8
+
+Biblioteca completa e header oficiais, sem alterações.
+Token e idioma inglês configurados no aplicativo, em FFLicense.m.
+Uma única chamada de login na inicialização; conteúdo liberado pelo callback oficial.
+Removidos do aplicativo: temporizador de autenticação, tentativas extras,
+revalidação por função, tela própria de erro de autenticação e polling da UI da API.
+Os controles, telas, temporizadores e tratamentos internos da biblioteca não foram editados.
+O perfil apenas consulta os metadados disponibilizados pela API após o sucesso.
+As operações mantêm a checagem local de que o callback inicial já ocorreu.
+Os avisos do aplicativo ficam na sua área de conteúdo, não na janela ativa da API.
+
+O backend de sandbox e o anti-debug têm seus próprios caminhos de encerramento;
+esta revisão não altera esses componentes nem comprova a causa de fechamentos no iPhone.

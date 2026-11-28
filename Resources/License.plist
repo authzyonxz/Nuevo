@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>version</key>
+	<string>1.2.1</string>
+	<key>build</key>
+	<string>12</string>
+	<key>compatible</key>
+	<array>
+		<string>iOS 17.0–17.7.x</string>
+		<string>18.0–18.7.1</string>
+		<string>26.0–26.6.1</string>
+		<string>26.7–26.7.2</string>
+		<string>27.0–27.2</string>
+		<string>27.3 β1</string>
+	</array>
+</dict>
+</plist>

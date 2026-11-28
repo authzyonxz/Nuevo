@@ -1,0 +1,18 @@
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+FOUNDATION_EXPORT NSString *const KAExternalErrorDomain;
+FOUNDATION_EXPORT NSString *const KAExternalDidLockNotification;
+typedef void (^KACompletion)(NSDictionary * _Nullable license, NSError * _Nullable error);
+
+@interface KAExternalClient : NSObject
+- (void)loginWithLicense:(NSString *)license remember:(BOOL)remember completion:(KACompletion)completion;
+- (void)authorizeOperation:(KACompletion)completion;
+- (void)revalidate:(KACompletion)completion;
+- (void)invalidate;
+- (void)forgetLicense;
+
+- (void)requestForFunction:(NSString *)functionID original:(BOOL)original
+               completion:(void (^)(NSURLRequest * _Nullable request, NSError * _Nullable error))completion;
+@end
+NS_ASSUME_NONNULL_END
