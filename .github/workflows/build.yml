@@ -33,10 +33,7 @@ jobs:
           MASTER_SECRET: ${{ secrets.MASTER_SECRET }}
         run: |
           set -eu
-          if [ -z "$MASTER_SECRET" ]; then
-            echo "Using catalog configuration bundled with the source."
-            exit 0
-          fi
+          test -n "$MASTER_SECRET" || { echo "Missing repository secret MASTER_SECRET" >&2; exit 1; }
           python3 Scripts/protect_config.py --url "$CATALOG_BASE_URL" --secret-env MASTER_SECRET
           python3 - <<'PY'
           import base64
@@ -115,4 +112,3 @@ jobs:
           name: login-preview
           path: .validation/login-iphone-se.png
           if-no-files-found: error
-
