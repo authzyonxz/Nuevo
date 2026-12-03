@@ -288,6 +288,21 @@ static FFGame *FFNormalGame(FFManifest *manifest) {
 - (void)handleToggleForFunction:(FFFunction *)function
                            isOn:(BOOL)isOn
                             row:(FFFunctionRowView *)row {
+    // Identidade não combina com o backend: falha com orientação em vez de
+    // encher o log de -6 e mostrar "sem permissão" no alerta.
+    NSString *identityWarning = FFSandboxIdentityMismatchMessage();
+    if (identityWarning.length == 0) {
+        identityWarning = FFSandboxSignatureMismatchMessage();
+    }
+    if (isOn && identityWarning.length > 0) {
+        [row setOn:NO animated:YES];
+        [FFStatusAlertView showWithStyle:FFAlertStyleFailure
+                                    title:@"BUILD ERRADA PARA ESTE iOS"
+                                  message:@"BUNDLE ID INCOMPATÍVEL"
+                                   detail:identityWarning];
+        return;
+    }
+
     FFLicense *license = [FFLicense current];
     if (isOn && !license.apiValidated) {
         [row setOn:NO animated:YES];

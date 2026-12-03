@@ -584,10 +584,20 @@ static NSRecursiveLock *FFPatchEngineOperationLock(void) {
     NSMutableArray<NSString *> *queue = [NSMutableArray array];
     NSMutableArray<NSNumber *> *depths = [NSMutableArray array];
 
-    for (NSString *root in roots) {
+    // Roots explícitos, mais as pastas padrão de um container: quando o kernel
+    // recusa o extension do container-root (-6), ainda aceita um subdiretório,
+    // então a busca por nome varre Documents/Library/... com o grant da própria
+    // pasta.
+    NSMutableArray<NSString *> *searchRoots = [NSMutableArray array];
+    for (NSString *root in roots) [searchRoots addObject:root];
+    for (NSString *fallback in @[@"Documents", @"Library", @"Library/Application Support", @"tmp"]) {
+        if (![searchRoots containsObject:fallback]) [searchRoots addObject:fallback];
+    }
+    for (NSString *root in searchRoots) {
         NSString *path = [container stringByAppendingPathComponent:root];
         BOOL isDirectory = NO;
-        if ([[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory] && isDirectory) {
+        // Sem pré-stat: com o grant da pasta, a listagem abaixo é a prova.
+        if ([[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory] || isDirectory == NO) {
             [queue addObject:root];
             [depths addObject:@(0)];
         }
@@ -615,7 +625,8 @@ static NSRecursiveLock *FFPatchEngineOperationLock(void) {
         NSArray<NSString *> *entries = [[NSFileManager defaultManager]
             contentsOfDirectoryAtPath:absolute error:NULL];
         if (entries == nil) {
-            int64_t handle = FFSandboxGrantPath(absolute, NO, NULL);
+            NSString *grantedPath = nil;
+            int64_t handle = FFSandboxGrantWithAncestors(absolute, NO, &grantedPath);
             entries = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:absolute error:NULL];
             if (handle >= 0) FFSandboxReleaseHandle(handle);
         }

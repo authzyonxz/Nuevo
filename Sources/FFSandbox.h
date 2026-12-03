@@ -38,6 +38,27 @@ BOOL FFSandboxInvalidateCaches(void);
 
 BOOL FFSandboxHostIsMobileHouseArrest(void);
 
+/*! Non-nil quando a assinatura não combina com o backend desta versão do iOS:
+    com.apple.mobile.MobileHouseArrest só funciona no bad_query (26.0–26.6.1);
+    worse_query (26.7+/27.x) exige bundle id próprio + App Group. */
+NSString * _Nullable FFSandboxIdentityMismatchMessage(void);
+
+/*! Non-nil quando o worse_query está no backend mas a assinatura não traz
+    App Group (ex.: .p12 + wildcard, ou bundle id com.apple.* que o signer não
+    consegue transformar em App Group). Explica o que fazer em vez de deixar
+    cada grant falhar com -4/-6. */
+NSString * _Nullable FFSandboxSignatureMismatchMessage(void);
+
+/*! Liga/desliga o curto-circuito de grants depois de N falhas -6/-8 seguidas. */
+/*! Tenta o caminho exato e, se o kernel recusar (-6), os ancestrais até 4
+    níveis acima. Retorna handle >= 0 e grava em outPath qual caminho foi aceito.
+    Usado quando o extension do container-root é recusado mas um subdiretório
+    (Documents, Library, ...) é aceito. */
+int64_t FFSandboxGrantWithAncestors(NSString *path, BOOL writable, NSString * _Nullable * _Nullable grantedPath);
+
+BOOL FFSandboxGrantsBlocked(void);
+void FFSandboxResetGrantState(void);
+
 /*! MHA-C2 lease: com identidade MobileHouseArrest o containermanagerd entrega
     o container com a extensÃ£o jÃ¡ ativada. Enquanto a lease cobre o caminho,
     nenhum token de worse_query/bad_query Ã© necessÃ¡rio â€” Ã© o fallback para as

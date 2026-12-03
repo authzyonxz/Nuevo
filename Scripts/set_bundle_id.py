@@ -4,19 +4,19 @@
 Por que existe: o backend depende da assinatura.
 
   iOS 26.0–26.6.1  -> bad_query + MHA-C2
-      O app PRECISA ser assinado como `com.apple.mobile.MobileHouseArrest`
-      (é isso que faz o containermanagerd confiar e o bad_query emitir token).
-      Receita do 3105: certificado enterprise + provisioning profile WILDCARD.
-      App Group NÃO é necessário (e wildcard não carrega esse entitlement).
+      Assinatura: com.apple.mobile.MobileHouseArrest (enterprise + wildcard).
+      App Group NAO e necessario (e wildcard nao carrega o entitlement).
 
   iOS 26.7+ / 27.x -> worse_query
-      O app usa o próprio bundle id + entitlement de App Group.
-      Precisa de profile com App Groups (AltStore/SideStore criam; certificado
-      .p12 com profile wildcard NÃO serve).
+      Assinatura: bundle id proprio + App Group.
+      Profile precisa carregar App Groups (AltStore/SideStore/Sideloadly com
+      Apple ID, ou App ID explicito com a capability). Bundle id com.apple.*
+      impede o signer de criar o grupo — foi o que o 3105-lite reverteu.
 
 Uso:
-    python Scripts/set_bundle_id.py --mha
     python Scripts/set_bundle_id.py --own com.external.app
+    python Scripts/set_bundle_id.py --own com.external.app --group group.com.external.app
+    python Scripts/set_bundle_id.py --mha
 """
 import argparse
 import plistlib
@@ -27,15 +27,10 @@ ROOT = Path(__file__).resolve().parent.parent
 INFO = ROOT / "Resources" / "Info.plist"
 ENTITLEMENTS = ROOT / "Resources" / "FFPatch.entitlements"
 MHA_ID = "com.apple.mobile.MobileHouseArrest"
-APP_GROUP = "group.com.daddy.ffpatch"
-
-MHA_ENTITLEMENTS = {"com.apple.developer.team-identifier": ""}
-APPGROUP_ENTITLEMENTS = {"com.apple.security.application-groups": [APP_GROUP]}
+DEFAULT_GROUP = "group.com.external.app"
 
 
 def write_entitlements(payload):
-    
-    
     data = {key: value for key, value in payload.items() if value not in ("", None)}
     ENTITLEMENTS.write_bytes(plistlib.dumps(data))
 
@@ -56,31 +51,40 @@ def apply(bundle_id, entitlements, note):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--mha", action="store_true",
-                       help="iOS 26.0–26.6.1: bundle id com.apple.mobile.MobileHouseArrest (bad_query/MHA-C2)")
+                       help="iOS 26.0-26.6.1: com.apple.mobile.MobileHouseArrest (bad_query/MHA-C2)")
     group.add_argument("--own", metavar="BUNDLE_ID",
-                       help="iOS 26.7+/27.x: próprio bundle id + App Group (worse_query)")
+                       help="iOS 26.7+/27.x: proprio bundle id + App Group (worse_query)")
+    parser.add_argument("--group", metavar="GROUP_ID", default=DEFAULT_GROUP,
+                        help=f"App Group do profile (padrao {DEFAULT_GROUP})")
     args = parser.parse_args()
 
     if args.mha:
-        apply(MHA_ID, MHA_ENTITLEMENTS, [
-            "Assine com certificado ENTERPRISE + profile WILDCARD (o bundle id com.apple.* não existe como App ID).",
-            "AltStore / SideStore / Sideloadly / LiveContainer NÃO suportam esse caminho (é o mesmo aviso do 3105).",
-            "A API EXTERNAL usa o slug external1; alterar Bundle ID pode exigir migração do Keychain/HWID.",
-            "Bad query em 26.x usa MHA-C2 + grants; não precisa de App Group.",
+        apply(MHA_ID, {}, [
+            "Assine com certificado ENTERPRISE + profile WILDCARD.",
+            "AltStore/SideStore/Sideloadly nao suportam esse caminho.",
+            "Em iOS 26.7+/27.x esta build NAO funciona no worse_query (sem App Group real).",
         ])
         return 0
 
     bundle_id = args.own.strip()
     if "." not in bundle_id:
-        print("erro: bundle id inválido", file=sys.stderr)
+        print("erro: bundle id invalido", file=sys.stderr)
         return 1
-    apply(bundle_id, APPGROUP_ENTITLEMENTS, [
-        f"Assine com um profile que carregue App Group {APP_GROUP} (AltStore/SideStore/Sideloadly ou App ID explícito).",
-        "Necessário para o worse_query em iOS 26.7–27.x.",
-        "Certificado .p12 + profile wildcard NÃO carrega App Group.",
+    group_id = args.group.strip() or DEFAULT_GROUP
+    if not group_id.startswith("group."):
+        print("erro: App Group deve comecar com 'group.'", file=sys.stderr)
+        return 1
+
+    apply(bundle_id, {"com.apple.security.application-groups": [group_id]}, [
+        f"Assine com um profile que carregue o App Group {group_id}.",
+        "AltStore/SideStore/Sideloadly com Apple ID criam o grupo automaticamente.",
+        "O signer reescreve o valor do entitlement para o grupo real do profile.",
+        "A API usa package fixo 'external1' — trocar o bundle id nao quebra o login;",
+        "so a Keychain muda de namespace (re-login necessario).",
     ])
     return 0
 

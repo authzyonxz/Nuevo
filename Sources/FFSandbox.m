@@ -128,6 +128,51 @@ static NSRecursiveLock *FFSandboxOperationLock(void) {
 
 #pragma mark - Grants
 
+
+#pragma mark - Identity / grant circuit breaker
+
+static NSInteger FFSandboxConsecutiveGrantFailures = 0;
+static BOOL FFSandboxGrantsBlockedFlag = NO;
+
+BOOL FFSandboxGrantsBlocked(void) {
+    return FFSandboxGrantsBlockedFlag;
+}
+
+static NSObject *FFSandboxBreakerLock(void) {
+    static NSObject *object;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        object = [NSObject new];
+    });
+    return object;
+}
+
+void FFSandboxResetGrantState(void) {
+    @synchronized (FFSandboxBreakerLock()) {
+        FFSandboxConsecutiveGrantFailures = 0;
+        FFSandboxGrantsBlockedFlag = NO;
+    }
+}
+
+NSString *FFSandboxIdentityMismatchMessage(void) {
+    if (FFSandboxCurrentBackend() != FFSandboxBackendWorseQuery) return nil;
+    if (!FFSandboxHostIsMobileHouseArrest()) return nil;
+    return @"Esta build foi assinada como MobileHouseArrest (iOS 26.0–26.6.1). "
+           @"No iOS 26.7+ / 27.x o worse_query exige bundle id próprio + App Group: "
+           @"rode Scripts/set_bundle_id.py --own <seu.bundle.id>, assine com um profile "
+           @"que carregue App Groups e instale essa build neste aparelho.";
+}
+NSString *FFSandboxSignatureMismatchMessage(void) {
+    if (FFSandboxCurrentBackend() != FFSandboxBackendWorseQuery) return nil;
+    if (FFSandboxAppGroup().length > 0) return nil;
+    return @"O worse_query (iOS 26.7+/27.x) exige App Group no profile. "
+           @"Assine com AltStore/SideStore/Sideloadly (Apple ID) ou um App ID "
+           @"explícito com App Groups. Certificado .p12 + profile wildcard não "
+           @"carrega App Group — e bundle id com.apple.* impede o signer de criar "
+           @"o grupo (é o mesmo motivo do 3105-lite ter aposentado o spoof MHA).";
+}
+
+
 #pragma mark - MHA-C2 lease
 
 static NSMutableArray<NSString *> *FFSandboxLeasedRoots(void) {
@@ -192,6 +237,7 @@ BOOL FFSandboxHostIsMobileHouseArrest(void) {
             isEqualToString:@"com.apple.mobile.MobileHouseArrest"];
         FFLog(@"sandbox: bundle id %@ (%@)", [NSBundle mainBundle].bundleIdentifier ?: @"?",
               isMHA ? @"MHA-C2 habilitado" : @"sem identidade MHA");
+        FFLog(@"sandbox: app group = %@", worse_query_app_group() ?: @"(nenhum — worse_query não roda)");
     });
     return isMHA;
 }
@@ -201,6 +247,9 @@ NSString *FFSandboxAppGroup(void) {
 }
 
 static int64_t FFSandboxGrantPathLocked(NSString *clean, BOOL writable) {
+    if (FFSandboxCurrentBackend() == FFSandboxBackendWorseQuery && FFSandboxGrantsBlockedFlag) {
+        return -6;   // curto-circuito: já falhou várias vezes seguidas nesta sessão
+    }
     const char *raw = clean.fileSystemRepresentation;
     int64_t handle = -1;
 
@@ -226,6 +275,16 @@ static int64_t FFSandboxGrantPathLocked(NSString *clean, BOOL writable) {
                     if (worse_query_reset_access_cache() || worse_query_recover()) {
                         handle = writable ? worse_query_grant_ex(raw, 1) : worse_query_grant(raw);
                     }
+                }
+            }
+            // Last resort: some builds refuse the worse_query extension but still
+            // answer bad_query (same kernel issuance path). One daemon call per
+            // failed grant is cheap compared to a dead start.
+            if (handle == -6 || handle == -8) {
+                int64_t fallback = bad_query((char *)raw, true, NULL, false);
+                if (fallback >= 0) {
+                    FFLog(@"sandbox: worse_query recusou (%lld) mas bad_query emitiu token", handle);
+                    return fallback;
                 }
             }
             return handle;
@@ -256,8 +315,20 @@ int64_t FFSandboxGrantPath(NSString *path, BOOL writable, int *errorCode) {
 
     if (errorCode) *errorCode = (int)handle;
     if (handle < 0 && FFSandboxCurrentBackend() != FFSandboxBackendKernel) {
+        if (handle == -6 || handle == -8) {
+            FFSandboxConsecutiveGrantFailures++;
+            if (FFSandboxConsecutiveGrantFailures >= 4 && !FFSandboxGrantsBlockedFlag) {
+                FFSandboxGrantsBlockedFlag = YES;
+                FFLog(@"sandbox: %ld grants seguidos recusados (-6/-8) — parando de tentar nesta sessão",
+                      (long)FFSandboxConsecutiveGrantFailures);
+                NSString *mismatch = FFSandboxIdentityMismatchMessage();
+                if (mismatch.length > 0) FFLog(@"sandbox: %@", mismatch);
+            }
+        }
         FFLog(@"sandbox: grant refused path=%@ writable=%d code=%lld backend=%@",
               clean, (int)writable, handle, FFSandboxBackendNameCurrent());
+    } else if (handle >= 0) {
+        FFSandboxConsecutiveGrantFailures = 0;
     }
     return handle;
 }
@@ -280,6 +351,47 @@ void FFSandboxReleaseHandle(int64_t handle) {
     } @finally {
         [operationLock unlock];
     }
+}
+
+
+#pragma mark - Ancestor grant fallback (-6)
+
+int64_t FFSandboxGrantWithAncestors(NSString *path, BOOL writable, NSString **grantedPath) {
+    if (path.length == 0) return -1;
+    NSString *canonical = path;
+    while (canonical.length > 1 && [canonical hasSuffix:@"/"]) {
+        canonical = [canonical substringToIndex:canonical.length - 1];
+    }
+
+    // 1. exact path
+    int64_t handle = FFSandboxGrantPath(canonical, writable, NULL);
+    if (handle >= 0 || FFSandboxCurrentBackend() == FFSandboxBackendKernel) {
+        if (grantedPath) *grantedPath = canonical;
+        return handle;
+    }
+    if (FFSandboxCurrentBackend() != FFSandboxBackendWorseQuery) {
+        if (grantedPath) *grantedPath = nil;
+        return handle;
+    }
+
+    // 2. ancestors: the kernel may refuse the container root but accept a plain
+    //    subdirectory extension (Documents/Library/...). An extension granted on
+    //    an ancestor covers its subtree.
+    NSString *cursor = canonical;
+    for (int depth = 0; depth < 4; depth++) {
+        NSString *parent = [cursor stringByDeletingLastPathComponent];
+        if (parent.length == 0 || [parent isEqualToString:cursor] || [parent isEqualToString:@"/"]) break;
+        int64_t parentHandle = FFSandboxGrantPath(parent, writable, NULL);
+        if (parentHandle >= 0) {
+            FFLog(@"sandbox: grant caiu para %@ (subárvore de %@)", parent.lastPathComponent,
+                  canonical.lastPathComponent);
+            if (grantedPath) *grantedPath = parent;
+            return parentHandle;
+        }
+        cursor = parent;
+    }
+    if (grantedPath) *grantedPath = nil;
+    return handle;
 }
 
 #pragma mark - Probe / activation
@@ -602,7 +714,12 @@ BOOL FFSandboxPerformWithGrant(NSString *directory,
     [operationLock lock];
     @try {
     int grantCode = 0;
-    int64_t handle = FFSandboxGrantPath(directory, writable, &grantCode);
+    NSString *grantedAncestor = nil;
+    int64_t handle = FFSandboxGrantWithAncestors(directory, writable, &grantedAncestor);
+    if (handle >= 0 && grantedAncestor.length > 0 &&
+        ![grantedAncestor isEqualToString:directory]) {
+        FFLog(@"engine: usando grant da subárvore %@", grantedAncestor.lastPathComponent);
+    }
     BOOL granted = handle >= 0 || FFSandboxCurrentBackend() == FFSandboxBackendKernel;
 
     if (!granted) {
