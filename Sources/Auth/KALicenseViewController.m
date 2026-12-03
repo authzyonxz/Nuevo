@@ -1,21 +1,28 @@
 #import "KALicenseViewController.h"
 #import "KASecurity.h"
+#import "KAVisualStyle.h"
 
 @interface KAOrbitCanvas : UIView @end
 @implementation KAOrbitCanvas
-- (void)drawRect:(CGRect)rect {
-    [[UIColor colorWithWhite:0.025 alpha:1] setFill]; UIRectFill(rect);
-    CGContextRef context = UIGraphicsGetCurrentContext();
-    CGContextSaveGState(context); CGContextTranslateCTM(context, rect.size.width * .92, rect.size.height * .17);
-    CGContextRotateCTM(context, -.55);
-    for (NSInteger i = 0; i < 10; ++i) {
-        CGFloat r = 70 + i * 25;
-        CGContextSetStrokeColorWithColor(context,[UIColor colorWithWhite:1 alpha:.08 - i * .005].CGColor);
-        CGContextSetLineWidth(context,.8); CGContextStrokeEllipseInRect(context,CGRectMake(-r,-r*1.6,r*2,r*3.2));
-    }
-    CGContextRestoreGState(context);
-}
+- (void)drawRect:(CGRect)rect { KADrawAtmosphere(self.bounds); }
+
 @end
+
+@interface KAUnlockButton : UIButton @end
+@implementation KAUnlockButton
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat w=self.bounds.size.width,h=self.bounds.size.height;
+    UIBezierPath *path=[UIBezierPath bezierPath];
+    [path moveToPoint:CGPointZero]; [path addLineToPoint:CGPointMake(w,0)];
+    [path addLineToPoint:CGPointMake(w,h-12)]; [path addLineToPoint:CGPointMake(w-12,h)];
+    [path addLineToPoint:CGPointMake(0,h)]; [path closePath];
+    CAShapeLayer *mask=[CAShapeLayer layer]; mask.path=path.CGPath; self.layer.mask=mask;
+}
+- (void)setHighlighted:(BOOL)highlighted { [super setHighlighted:highlighted]; self.alpha=highlighted?.7:1; }
+- (void)setEnabled:(BOOL)enabled { [super setEnabled:enabled]; self.alpha=enabled?1:.45; }
+@end
+
 @interface KALicenseViewController () <UITextFieldDelegate>
 @property(nonatomic) KAExternalClient *client;
 @property(nonatomic,copy) void (^authorized)(NSDictionary *);
@@ -36,7 +43,7 @@
 - (UILabel *)label:(NSString *)text size:(CGFloat)size weight:(UIFontWeight)weight color:(CGFloat)white {
     UILabel *label = [UILabel new]; label.text = text; label.numberOfLines = 0;
     label.textColor = [UIColor colorWithWhite:white alpha:1];
-    label.font = [[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont systemFontOfSize:size weight:weight]];
+    label.font = [[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont monospacedSystemFontOfSize:size weight:weight]];
     label.adjustsFontForContentSizeCategory = YES; return label;
 }
 - (void)viewDidLoad {
@@ -47,43 +54,64 @@
     UIScrollView *scroll = [UIScrollView new]; scroll.translatesAutoresizingMaskIntoConstraints = NO;
     scroll.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive; [self.view addSubview:scroll];
     UIView *card = [UIView new]; card.translatesAutoresizingMaskIntoConstraints = NO;
-    card.backgroundColor = [UIColor colorWithWhite:.055 alpha:.97];
+    card.backgroundColor = UIColor.clearColor;
     card.layer.cornerRadius = 26; card.layer.cornerCurve = kCACornerCurveContinuous;
-    card.layer.borderWidth = 1; card.layer.borderColor = [UIColor colorWithWhite:1 alpha:.14].CGColor;
+    card.layer.borderWidth = 0; card.layer.borderColor = [UIColor colorWithWhite:1 alpha:.14].CGColor;
     [scroll addSubview:card];
-    UILabel *title = [self label:@"EXTERNAL" size:30 weight:UIFontWeightBold color:1];
+    UIImageView *emblem=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"bolt.shield.fill"]];
+    emblem.contentMode=UIViewContentModeScaleAspectFit; emblem.tintColor=KAVisualAccent();
+    emblem.layer.shadowColor=KAVisualAccent().CGColor; emblem.layer.shadowOpacity=.45;
+    emblem.layer.shadowRadius=24; emblem.layer.shadowOffset=CGSizeZero;
+    [emblem.heightAnchor constraintEqualToConstant:108].active=YES;
+    UILabel *title = [self label:@"EXTERNAL" size:26 weight:UIFontWeightBold color:1];
+    title.textAlignment=NSTextAlignmentCenter;
+    title.attributedText=[[NSAttributedString alloc] initWithString:@"EXTERNAL" attributes:@{NSKernAttributeName:@5}];
+    UILabel *tagline=[self label:@"SEM CONTA. SEM SENHA. SÓ SUA KEY." size:10 weight:UIFontWeightMedium color:.65];
+    tagline.textAlignment=NSTextAlignmentCenter;
+    UILabel *keyCaption=[self label:@"▪  CHAVE DE ACESSO" size:10 weight:UIFontWeightSemibold color:.8];
+    keyCaption.textColor=KAVisualAccent();
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
     NSString *version = [NSString stringWithFormat:@"%@ · BUILD %@", info[@"CFBundleShortVersionString"] ?: @"—", info[@"CFBundleVersion"] ?: @"—"];
     UILabel *subtitle = [self label:version size:12 weight:UIFontWeightMedium color:.6];
-    self.keyField = [UITextField new]; self.keyField.delegate = self; self.keyField.placeholder = @"Cole sua key";
+    subtitle.textAlignment=NSTextAlignmentCenter;
+    self.keyField = [UITextField new]; self.keyField.delegate = self; self.keyField.placeholder = @"SUA-CHAVE-DE-ACESSO";
     self.keyField.accessibilityLabel = @"Key do pacote EXTERNAL";
     self.keyField.secureTextEntry = YES; self.keyField.autocorrectionType = UITextAutocorrectionTypeNo;
     self.keyField.spellCheckingType = UITextSpellCheckingTypeNo; self.keyField.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
     self.keyField.keyboardType = UIKeyboardTypeASCIICapable; self.keyField.returnKeyType = UIReturnKeyGo;
     self.keyField.textColor = UIColor.whiteColor; self.keyField.font = [UIFont monospacedSystemFontOfSize:16 weight:UIFontWeightMedium];
-    self.keyField.backgroundColor = [UIColor colorWithWhite:.10 alpha:1]; self.keyField.layer.cornerRadius = 13;
+    self.keyField.backgroundColor = [UIColor colorWithRed:.035 green:.04 blue:.055 alpha:1]; self.keyField.layer.cornerRadius = 6;
+    self.keyField.layer.borderWidth=1; self.keyField.layer.borderColor=[UIColor colorWithWhite:1 alpha:.14].CGColor;
+    self.keyField.tintColor=KAVisualAccent();
+    self.keyField.attributedPlaceholder=[[NSAttributedString alloc] initWithString:@"SUA-CHAVE-DE-ACESSO" attributes:@{NSForegroundColorAttributeName:[UIColor colorWithWhite:.42 alpha:1],NSFontAttributeName:[UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightMedium]}];
+    UIButton *paste=[UIButton buttonWithType:UIButtonTypeSystem]; paste.frame=CGRectMake(0,0,68,50);
+    [paste setTitle:@"COLAR" forState:UIControlStateNormal]; [paste setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    paste.titleLabel.font=[UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold];
+    paste.backgroundColor=[UIColor colorWithRed:.10 green:.11 blue:.14 alpha:1];
+    [paste addTarget:self action:@selector(pasteKey) forControlEvents:UIControlEventTouchUpInside];
+    self.keyField.rightView=paste; self.keyField.rightViewMode=UITextFieldViewModeAlways;
     UIView *padding = [[UIView alloc] initWithFrame:CGRectMake(0,0,16,1)];
     self.keyField.leftView = padding; self.keyField.leftViewMode = UITextFieldViewModeAlways;
-    [self.keyField.heightAnchor constraintGreaterThanOrEqualToConstant:56].active = YES;
+    [self.keyField.heightAnchor constraintGreaterThanOrEqualToConstant:50].active = YES;
     self.remember = [UISwitch new]; self.remember.on = YES;
-    self.remember.onTintColor = UIColor.whiteColor; self.remember.thumbTintColor = UIColor.darkGrayColor;
+    self.remember.onTintColor = [KAVisualAccent() colorWithAlphaComponent:.35]; self.remember.thumbTintColor = KAVisualAccent();
     self.remember.accessibilityLabel = @"Salvar key somente neste aparelho";
     UILabel *saveLabel = [self label:@"Salvar neste aparelho" size:13 weight:UIFontWeightMedium color:.72];
     UIStackView *saveRow = [[UIStackView alloc] initWithArrangedSubviews:@[saveLabel,self.remember]];
     saveRow.axis = UILayoutConstraintAxisHorizontal; saveRow.alignment = UIStackViewAlignmentCenter; saveRow.spacing = 12;
-    self.submit = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.submit setTitle:@"Entrar" forState:UIControlStateNormal];
-    [self.submit setTitleColor:UIColor.blackColor forState:UIControlStateNormal];
-    self.submit.backgroundColor = UIColor.whiteColor; self.submit.layer.cornerRadius = 13;
-    self.submit.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    self.submit = [KAUnlockButton buttonWithType:UIButtonTypeCustom];
+    [self.submit setTitle:@"DESBLOQUEAR" forState:UIControlStateNormal];
+    [self.submit setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    self.submit.backgroundColor = KAVisualAccent(); self.submit.layer.cornerRadius = 0;
+    self.submit.titleLabel.font = [UIFont monospacedSystemFontOfSize:15 weight:UIFontWeightBold];
     [self.submit.heightAnchor constraintGreaterThanOrEqualToConstant:54].active = YES;
     [self.submit addTarget:self action:@selector(login) forControlEvents:UIControlEventTouchUpInside];
     self.spinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     self.spinner.hidesWhenStopped = YES;
     self.status = [self label:self.lockError.localizedDescription ?: @"" size:12 weight:UIFontWeightRegular color:.6];
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[title,subtitle,self.keyField,saveRow,self.submit,self.spinner,self.status]];
-    stack.axis = UILayoutConstraintAxisVertical; stack.spacing = 18; stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [stack setCustomSpacing:8 afterView:title]; [stack setCustomSpacing:26 afterView:subtitle]; [card addSubview:stack];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[emblem,title,tagline,subtitle,keyCaption,self.keyField,saveRow,self.submit,self.spinner,self.status]];
+    stack.axis = UILayoutConstraintAxisVertical; stack.spacing = 14; stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [stack setCustomSpacing:14 afterView:emblem]; [stack setCustomSpacing:8 afterView:title]; [stack setCustomSpacing:8 afterView:keyCaption]; [stack setCustomSpacing:26 afterView:subtitle]; [card addSubview:stack];
     NSLayoutConstraint *center = [card.centerYAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.centerYAnchor]; center.priority = 750;
     [NSLayoutConstraint activateConstraints:@[
         [scroll.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
@@ -96,9 +124,10 @@
         [card.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-20],
         [card.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-40], center,
         [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:26], [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-26],
-        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24], [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24]
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:8], [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-8]
     ]];
 }
+- (void)pasteKey { if (!self.busy) self.keyField.text=UIPasteboard.generalPasteboard.string ?: @""; }
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(resumeSaved) name:UIApplicationDidBecomeActiveNotification object:nil];

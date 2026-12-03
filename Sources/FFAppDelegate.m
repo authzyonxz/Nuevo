@@ -218,18 +218,18 @@
         UITabBarAppearance *tabAppearance = [UITabBarAppearance new];
         [tabAppearance configureWithOpaqueBackground];
         tabAppearance.backgroundColor = [UIColor blackColor];
-        tabAppearance.shadowColor = [UIColor clearColor];
+        tabAppearance.shadowColor = [FFTheme separator];
         [tabAppearance.stackedLayoutAppearance.normal setIconColor:[UIColor colorWithWhite:1.0 alpha:0.45]];
         [tabAppearance.stackedLayoutAppearance.normal setTitleTextAttributes:
             @{NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.45]}];
-        [tabAppearance.stackedLayoutAppearance.selected setIconColor:[UIColor whiteColor]];
+        [tabAppearance.stackedLayoutAppearance.selected setIconColor:[FFTheme accent]];
         [tabAppearance.stackedLayoutAppearance.selected setTitleTextAttributes:
-            @{NSForegroundColorAttributeName: [UIColor whiteColor]}];
+            @{NSForegroundColorAttributeName: [FFTheme accent], NSFontAttributeName:[UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightSemibold]}];
 
         UINavigationBarAppearance *navigationAppearance = [UINavigationBarAppearance new];
         [navigationAppearance configureWithOpaqueBackground];
         navigationAppearance.backgroundColor = [UIColor blackColor];
-        navigationAppearance.shadowColor = [UIColor clearColor];
+        navigationAppearance.shadowColor = [FFTheme separator];
         navigationAppearance.titleTextAttributes = @{NSForegroundColorAttributeName: [UIColor whiteColor]};
 
         [UITabBar appearance].standardAppearance = tabAppearance;
@@ -244,7 +244,7 @@
         [UINavigationBar appearance].barTintColor = [UIColor blackColor];
         [UINavigationBar appearance].titleTextAttributes = @{NSForegroundColorAttributeName: [UIColor whiteColor]};
     }
-    [UITabBar appearance].tintColor = [UIColor whiteColor];
+    [UITabBar appearance].tintColor = [FFTheme accent];
 }
 
 #pragma mark - Sandbox

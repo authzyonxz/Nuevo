@@ -69,8 +69,10 @@
 
         _toggle = [UISwitch new];
         _toggle.translatesAutoresizingMaskIntoConstraints = NO;
-        _toggle.onTintColor = [FFTheme success];
-        _toggle.thumbTintColor = [UIColor colorWithWhite:0.35 alpha:1];
+        _toggle.onTintColor = [[FFTheme accent] colorWithAlphaComponent:.28];
+        _toggle.thumbTintColor = [FFTheme secondaryText];
+        _toggle.layer.shadowColor=[FFTheme accent].CGColor;
+        _toggle.layer.shadowRadius=7; _toggle.layer.shadowOffset=CGSizeZero;
         _toggle.accessibilityLabel = title;
         [_toggle addTarget:self
                     action:@selector(toggleChanged:)
@@ -116,6 +118,8 @@
 
 - (void)setOn:(BOOL)isOn animated:(BOOL)animated {
     [_toggle setOn:isOn animated:animated];
+    _toggle.thumbTintColor=isOn?[FFTheme accent]:[FFTheme secondaryText];
+    _toggle.layer.shadowOpacity=isOn?.45:0;
 }
 
 - (void)setSubtitleText:(NSString *)text {
@@ -129,6 +133,7 @@
 }
 
 - (void)toggleChanged:(UISwitch *)sender {
+    [self setOn:sender.isOn animated:NO];
     if (self.onToggle != nil) self.onToggle(sender.isOn);
 }
 
@@ -145,7 +150,7 @@
         self.backgroundColor = [FFTheme card];
         self.layer.borderWidth = 0.75;
         self.layer.borderColor = [FFTheme separator].CGColor;
-        self.layer.cornerRadius = 18;
+        self.layer.cornerRadius = 14;
         self.layer.cornerCurve = kCACornerCurveContinuous;
         self.clipsToBounds = YES;
 
@@ -195,7 +200,7 @@
         self.backgroundColor = [FFTheme card];
         self.layer.borderWidth = 0.75;
         self.layer.borderColor = [FFTheme separator].CGColor;
-        self.layer.cornerRadius = 18;
+        self.layer.cornerRadius = 14;
         self.layer.cornerCurve = kCACornerCurveContinuous;
 
         _iconView = [UIImageView new];
@@ -243,7 +248,7 @@
 - (void)setActive:(BOOL)active {
     _selectedGame = active;
     self.layer.borderWidth = active ? 1.5 : 0.75;
-    self.layer.borderColor = active ? [UIColor whiteColor].CGColor : [FFTheme separator].CGColor;
+    self.layer.borderColor = active ? [FFTheme accent].CGColor : [FFTheme separator].CGColor;
     self.accessibilityValue = active ? @"selecionado" : nil;
 }
 

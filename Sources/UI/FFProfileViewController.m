@@ -28,7 +28,7 @@
         _titleLabel = [UILabel new];
         _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
         _titleLabel.text = title.uppercaseString;
-        _titleLabel.font = [UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
+        _titleLabel.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightMedium];
         _titleLabel.textColor = [FFTheme secondaryText];
         _titleLabel.numberOfLines = 1;
 
@@ -165,9 +165,9 @@
     UIButton *syncButton = [UIButton buttonWithType:UIButtonTypeSystem];
     syncButton.translatesAutoresizingMaskIntoConstraints = NO;
     [syncButton setTitle:@"SINCRONIZAR CATÁLOGO" forState:UIControlStateNormal];
-    syncButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    syncButton.titleLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
     [syncButton setTitleColor:[FFTheme primaryText] forState:UIControlStateNormal];
-    syncButton.backgroundColor = [FFTheme card];
+    syncButton.backgroundColor = [FFTheme accent];
     syncButton.layer.cornerRadius = 14;
     syncButton.layer.cornerCurve = kCACornerCurveContinuous;
     [syncButton.heightAnchor constraintEqualToConstant:48].active = YES;
@@ -177,7 +177,7 @@
     UIButton *reactivateButton = [UIButton buttonWithType:UIButtonTypeSystem];
     reactivateButton.translatesAutoresizingMaskIntoConstraints = NO;
     [reactivateButton setTitle:@"REATIVAR ACESSO" forState:UIControlStateNormal];
-    reactivateButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    reactivateButton.titleLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
     [reactivateButton setTitleColor:[FFTheme accent] forState:UIControlStateNormal];
     reactivateButton.backgroundColor = [FFTheme card];
     reactivateButton.layer.cornerRadius = 14;
@@ -189,7 +189,7 @@
     UIButton *restoreButton = [UIButton buttonWithType:UIButtonTypeSystem];
     restoreButton.translatesAutoresizingMaskIntoConstraints = NO;
     [restoreButton setTitle:@"RESTAURAR ORIGINAIS" forState:UIControlStateNormal];
-    restoreButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    restoreButton.titleLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
     [restoreButton setTitleColor:[FFTheme failure] forState:UIControlStateNormal];
     restoreButton.backgroundColor = [FFTheme card];
     restoreButton.layer.cornerRadius = 14;
@@ -201,7 +201,7 @@
     UIButton *logButton = [UIButton buttonWithType:UIButtonTypeSystem];
     logButton.translatesAutoresizingMaskIntoConstraints = NO;
     [logButton setTitle:@"EXPORTAR DIAGNÓSTICO" forState:UIControlStateNormal];
-    logButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    logButton.titleLabel.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightSemibold];
     [logButton setTitleColor:[FFTheme primaryText] forState:UIControlStateNormal];
     logButton.backgroundColor = [FFTheme card];
     logButton.layer.cornerRadius = 14;

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p .validation/ExternalPreview.app
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
 ARCH=$(uname -m)
-xcrun clang -isysroot "$SDK" -target "$ARCH-apple-ios15.0-simulator" -fobjc-arc -fmodules -ISources/Auth Sources/Auth/*.m Sources/Auth/KAPolicy.c Tests/preview-main.m -framework UIKit -framework Foundation -framework Security -o .validation/ExternalPreview.app/ExternalPreview
+xcrun clang -isysroot "$SDK" -target "$ARCH-apple-ios15.0-simulator" -fobjc-arc -fmodules -ISources/Auth Sources/Auth/*.m Sources/Auth/KAPolicy.c Tests/preview-main.m -framework UIKit -framework QuartzCore -framework Foundation -framework Security -o .validation/ExternalPreview.app/ExternalPreview
 python3 - <<'PY'
 import plistlib
 from pathlib import Path
